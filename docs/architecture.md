@@ -15,7 +15,7 @@ IgH CLI -> IgH master -> TAP -> ec_process_frame()
 
 `ec_sim_context` owns slave state. `ec_sim_init()` initializes it consistently
 for applications and tests. The core has no sockets, Linux headers, threads or
-wall-clock dependencies. `ec_process_frame()` mutates the supplied frame into
+TAP dependencies. `ec_process_frame()` mutates the supplied frame into
 the reply. TAP only transports bytes.
 
 The existing `include/ecsim.h` remains an umbrella for compatibility. Core
@@ -35,34 +35,46 @@ its behavior in the owning ESC module, and attach an overlapping range in
 add a block handler at the register entry point, following the SII delegation.
 Do not introduce feature-specific branches in the TAP event loop.
 
-## Future additions (not implemented)
+## drive profile and mailbox extension
 
-- **Sync Managers:** add an ESC module owning channel configuration, buffer
-  ownership and register access rules. Extend the model with explicit channel
-  state and register dispatch with its block handlers.
-- **Mailbox:** add a protocol module for mailbox request/response processing,
-  using Sync Manager buffers. Keep mailbox payload parsing out of Ethernet
-  frame parsing and out of generic ESC storage.
-- **PDO/FMMU:** add mapping state and a logical-address handler, then dispatch
-  LRD/LWR/LRW to it from the protocol layer. The current logical commands have
-  no targets. Test bit offsets, lengths and WKC before advertising support.
-- **Device profiles:** centralize supported register counts and SII categories
-  when implementing those features. Do not advertise SM/FMMU/mailbox support
-  until the corresponding behavior exists.
+The build includes the fixed wire layout in `src/profile/drive_profile.c`. Both SII and the
+per-slave object dictionary use that profile; PDO entry order is not duplicated
+in hand-written tables. The dictionary owns mutable values and validates writes.
 
-Keep fixtures as real datagrams passed to the shared core. Test boundary and
-cross-register accesses, state transitions, returned data and WKC together.
-The suite currently contains 27 checks. Build with ASan/UBSan through ordinary
-CMake compiler/linker flags when checking memory behavior.
+`src/esc/mailbox.c` handles configured SM0/1 windows, status and request/response
+ownership. `src/protocol/coe.c` handles CoE payloads and SDO Info. Generic register
+access returns success/failure so the frame engine can calculate WKC for rejected
+mailbox accesses. See [mailbox-coe.md](mailbox-coe.md) for the supported subset.
 
-## Validation of this refactor
+The process-data module translates four configurable FMMUs for LRD/LWR/LRW,
+including bit offsets, SM2/3 activation and AL-state gating. Rx bytes update the
+dictionary in OP; Tx bytes come from the dictionary in SAFEOP and OP. SAFEOP
+acknowledges output transfers without applying them. Each slave contributes at
+most one read and one write to WKC per logical datagram.
 
-The host IgH master discovered all seven simulated slaves. Closing S2/P1 through
-`ethercat reg_write -p 2 -t uint8 0x0101 0x0c` produced S3..S6 `PREOP E`.
-S2 status read `0x5e30`, and an S3 identification read failed with I/O error.
-Restoring `0x00` returned S2 status to `0x5a30`, all slaves to `PREOP +`, and
-S3 identification reads to `0x01`.
+The DC module uses a shared monotonic timestamp per frame, configurable offsets,
+and immediate clock correction for system-time writes. ARMW/FRMW read the
+selected slave and write the others, following the
+[Beckhoff command definitions](https://download.beckhoff.com/download/Document/io/ethercat-development-products/ethercat_esc_datasheet_sec1_technology_v2.5.pdf).
+Register 0x0141 advertises an enabled system-time loop and SYNC unit (0x05),
+consistent with the DC/64-bit features at 0x0008. Port timestamp capture models
+100 ns one-way delay per reachable linear link: port 0 captures forward arrival,
+port 1 captures the downstream return, and 0x0918 latches the same local arrival
+as port 0. This allows masters to calculate nonzero propagation delays; closed
+links shorten the measured route. These are deterministic synthetic timestamps,
+not actual frame delays. Runtime clocks still use ideal immediate correction. DC
+cycle/activation/start registers retain configuration but do not schedule SYNC
+pulses. AL transitions remain permissive apart from latched watchdog errors.
+See [watchdog timing and acknowledgement](watchdog-experiment.md).
 
-The historical pre-implementation audit is retained in
-[register-simulation-review.md](register-simulation-review.md); it is not the
-current architecture or current test report.
+Future work: CiA 402 drive transitions, motor dynamics,
+and hardware-accurate SM buffering/DC timing.
+
+## Port closure through IgH
+
+Closing S2/P1 keeps the local physical link up. Its DL Status changes from
+`0x5a30` to `0x5e30`, and downstream slaves stop contributing to the working
+counter. IgH may retain error flags for those slaves or rescan the shortened
+bus. Restoring automatic loop control makes all seven positions reachable.
+`tests/igh_smoke.py` checks closure, downstream access and recovery through
+the master CLI.

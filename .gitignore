@@ -2,3 +2,6 @@
 /build-*/
 __pycache__/
 *.pyc
+
+# Local vendor ESI inputs for optional profile regeneration
+/esi/

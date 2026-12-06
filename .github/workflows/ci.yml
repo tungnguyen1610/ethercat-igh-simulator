@@ -1,0 +1,72 @@
+name: Hardware-free EtherCAT
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y libxml2-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure --no-tests=error
+
+  igh:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build IgH for the runner kernel
+        working-directory: ${{ runner.temp }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libxml2-dev autoconf automake libtool pkg-config libelf-dev "linux-headers-$(uname -r)"
+          git clone --depth 1 --branch 1.6.13 https://gitlab.com/etherlab.org/ethercat.git igh
+          cd igh
+          test "$(git rev-parse HEAD)" = 61cc654f5b721ddd54df0f58bdd34106d91c5359
+          ./bootstrap
+          ./configure --prefix=/usr/local --enable-generic --disable-8139too
+          make -j2
+          make -j2 modules
+          sudo make install
+          sudo make modules_install
+          sudo depmod -a
+          sudo ldconfig
+      - name: Build simulator and OP application
+        run: |
+          cmake -S . -B build -DECSIM_BUILD_IGH_OP_SMOKE=ON
+          cmake --build build --parallel
+      - name: Attach the generic master to the simulator TAP
+        run: |
+          sudo modprobe tun
+          sudo ./scripts/setup_tap.sh
+          sudo modprobe ec_master main_devices=02:00:00:ec:ca:70
+          sudo modprobe ec_generic
+          sudo udevadm settle
+      - name: Check port closure and recovery
+        run: sudo python3 tests/igh_smoke.py
+      - name: Check CoE and run the cyclic application
+        run: |
+          sudo ./build/ecsim -i ecsim0 -n 7 &
+          sim_pid=$!
+          trap 'sudo kill "$sim_pid" 2>/dev/null || true' EXIT
+          sudo python3 tests/igh_coe_smoke.py --existing --timeout 60
+          sudo ./build/igh_op_smoke 7
+      - name: Show master diagnostics on failure
+        if: failure()
+        run: |
+          sudo ethercat master || true
+          sudo dmesg | tail -100
