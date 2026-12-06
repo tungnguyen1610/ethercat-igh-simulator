@@ -1,12 +1,12 @@
 <topology>
   <junction profile="../profiles/junction.xml">
-    <drive profile="../profiles/drive.xml" port="3">
-      <drive profile="../profiles/drive.xml" port="1">
-        <drive profile="../profiles/drive.xml" port="1"/>
-      </drive>
-    </drive>
-    <junction profile="../profiles/junction.xml" port="2">
-      <junction profile="../profiles/junction.xml" port="2"/>
+    <drive port="3" count="3" profile="../profiles/drive.xml"/>
+    <junction port="2" profile="../profiles/junction.xml">
+      <drive port="3" count="4" profile="../profiles/drive.xml"/>
+      <drive port="1" count="2" profile="../profiles/drive.xml"/>
+      <junction port="2" profile="../profiles/junction.xml">
+        <drive port="3" count="3" profile="../profiles/drive.xml"/>
+      </junction>
     </junction>
   </junction>
 </topology>

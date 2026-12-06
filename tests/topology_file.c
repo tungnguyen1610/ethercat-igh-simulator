@@ -8,35 +8,27 @@ main (int argc, char **argv)
   if (argc != 4 || !ec_sim_load_topology (&ctx, argv[1], false)
       || ctx.slave_count != 3 || ctx.slaves[1].ports[1].connected_slave != 2)
     return 1;
-  if (!ec_sim_load_topology (&ctx, argv[2], false) || ctx.slave_count != 6
-      || !ctx.slaves[0].is_junction
-      || ctx.slaves[0].ports[3].connected_slave != 1
-      || ctx.slaves[0].ports[1].link_up
-      || ctx.slaves[0].ports[2].connected_slave != 4)
+  if (!ec_sim_load_topology (&ctx, argv[2], false) || ctx.slave_count != 13)
     return 1;
-  for (int i = 1; i <= 3; ++i)
-    {
-      struct ec_sim_slave *motor = &ctx.slaves[i];
-      if (motor->is_junction || !motor->ports[0].link_up
-          || motor->ports[0].connected_slave != i - 1
-          || motor->ports[1].link_up != (i < 3)
-          || motor->ports[1].connected_slave != (i < 3 ? i + 1 : -1))
-        return 1;
-    }
-  for (int i = 4; i < 6; ++i)
-    if (!ctx.slaves[i].is_junction || !ctx.slaves[i].reachable
-        || (i < 5 && ctx.slaves[i].ports[2].connected_slave != i + 1))
+  /* Parent and outgoing parent port for each slave in wire order. */
+  const int parents[] = { -1, 0, 1, 2, 3, 0, 5, 6, 7, 8, 5, 10, 5 };
+  const int ports[] = { 0, 3, 1, 1, 1, 2, 3, 1, 1, 1, 1, 1, 2 };
+  for (int i = 0; i < 13; ++i)
+    if (!ctx.slaves[i].reachable
+        || ctx.slaves[i].is_junction != (i == 0 || i == 5 || i == 12)
+        || ctx.slaves[i].ports[0].connected_slave != parents[i]
+        || (i && ctx.slaves[parents[i]].ports[ports[i]].connected_slave != i))
       return 1;
   ctx.slaves[0].esc[ESC_DL_CONTROL + 1] = 3u << 6;
   slave_refresh_bus (&ctx);
-  if (ctx.slaves[1].reachable || ctx.slaves[2].reachable
-      || ctx.slaves[3].reachable || !ctx.slaves[5].reachable)
-    return 1;
+  for (int i = 0; i < 13; ++i)
+    if (ctx.slaves[i].reachable != (i == 0 || i >= 5))
+      return 1;
   ctx.slaves[0].esc[ESC_DL_CONTROL + 1] = 3u << 4;
   slave_refresh_bus (&ctx);
-  if (!ctx.slaves[1].reachable || !ctx.slaves[3].reachable
-      || ctx.slaves[4].reachable || ctx.slaves[5].reachable)
-    return 1;
+  for (int i = 0; i < 13; ++i)
+    if (ctx.slaves[i].reachable != (i < 5))
+      return 1;
   if (!ec_sim_load_topology (&ctx, argv[3], false))
     return 1;
   struct ec_sim_slave *compact = &ctx.slaves[0];

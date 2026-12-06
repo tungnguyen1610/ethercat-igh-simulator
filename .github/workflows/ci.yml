@@ -73,16 +73,16 @@ jobs:
           trap 'kill "$sim_pid" 2>/dev/null || true; wait "$sim_pid" || true' EXIT
           for attempt in {1..60}; do
             if ! kill -0 "$sim_pid" 2>/dev/null; then
-              echo "Star simulator exited before all six slaves reached PREOP" >&2
+              echo "Star simulator exited before all 13 slaves reached PREOP" >&2
               exit 1
             fi
-            if ethercat slaves | awk '$3 == "PREOP" && $4 == "+" { ready++ } END { exit !(NR == 6 && ready == 6) }'; then
+            if ethercat slaves | awk '$3 == "PREOP" && $4 == "+" { ready++ } END { exit !(NR == 13 && ready == 13) }'; then
               ./build/igh_op_smoke --topology "$topology"
               exit 0
             fi
             sleep 1
           done
-          echo "Timed out waiting for six star slaves in PREOP" >&2
+          echo "Timed out waiting for 13 star slaves in PREOP" >&2
           exit 1
       - name: Show master diagnostics on failure
         if: failure()

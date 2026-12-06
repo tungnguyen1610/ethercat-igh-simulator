@@ -40,11 +40,17 @@ Run the [mixed star](examples/topologies/star.xml) in one terminal:
 sudo ./build/ecsim --topology examples/topologies/star.xml
 ```
 
-Each node’s `profile` points to an ESI XML file relative to the topology. The
-example has three motors in a daisy chain on the first junction’s P3, and two further junctions in a chain on its P2. Each nested junction with `port="2"`
-connects its parent’s P2 to its own P0. Only the first junction sits directly under
-`<topology>`. Nodes without a profile use the built-in
-defaults. For a quick homogeneous test, `-n 1` starts one default drive.
+A drive's `count` sets the number of identical drives in a daisy chain. For
+example, `<drive port="3" count="4" profile="../profiles/drive.xml"/>` connects
+the parent's P3 to the first drive's P0. Each following drive connects to the
+previous drive's P1. Omitting `count` creates one drive. Profile paths are
+relative to the topology file. Nodes without a profile use built-in defaults.
+
+| Junction | P3 | P1 | P2 |
+| --- | --- | --- | --- |
+| First | 4 drives | Unused | Second junction |
+| Second | 4 drives | 2 drives | Third junction |
+| Third | Unused | Unused | Unused |
 
 ### Application OP test
 
@@ -59,8 +65,8 @@ sudo ./build/igh_op_smoke --topology examples/topologies/star.xml
 
 The [cyclic C example](examples/igh/drive_to_op.c) reads the same file, checks
 each discovered identity, and configures each drive at its wire position.
-The star passes after all six slaves stay in OP with a working counter of
-9 for 100 consecutive cycles.
+The star passes after all 13 slaves stay in OP with a working counter of
+30 for 100 consecutive cycles.
 
 Drive profiles support a single ESI device, four Sync Managers, and one selected
 PDO per direction with up to eight byte-aligned 8/16/32-bit integer entries each.

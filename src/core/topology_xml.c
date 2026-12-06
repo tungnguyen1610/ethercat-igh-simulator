@@ -8,25 +8,49 @@ static bool
 add_node (struct ec_sim_context *ctx, xmlNode *node, int parent, int port)
 {
   bool junction = xmlStrEqual (node->name, BAD_CAST "junction");
-  if ((!junction && !xmlStrEqual (node->name, BAD_CAST "drive"))
-      || ctx->slave_count == ECSIM_MAX_SLAVES)
+  if (!junction && !xmlStrEqual (node->name, BAD_CAST "drive"))
     return false;
-  size_t i = ctx->slave_count++;
-  struct ec_sim_slave *s = &ctx->slaves[i];
-  slave_init (s, i, ctx->verbose);
-  if (junction)
-    slave_set_junction_profile (s);
-  if (!load_node_profile (s, node))
-    return false;
-  for (int p = 0; p < 4; ++p)
-    s->ports[p].desc = junction || p < 2 ? 3 : 0;
-  s->ports[0].connected_slave = parent;
-  s->ports[0].signal_detected = s->ports[0].link_up = true;
-  if (parent >= 0)
+  size_t count = 1;
+  xmlChar *value = xmlGetProp (node, BAD_CAST "count");
+  if (value)
     {
-      struct ec_sim_port *up = &ctx->slaves[parent].ports[port];
-      up->connected_slave = i;
-      up->link_up = up->signal_detected = true;
+      count = 0;
+      for (const xmlChar *digit = value; *digit; ++digit)
+        {
+          if (*digit < '0' || *digit > '9' || count > ECSIM_MAX_SLAVES)
+            {
+              count = 0;
+              break;
+            }
+          count = count * 10 + (*digit - '0');
+        }
+      xmlFree (value);
+      if (junction || count == 0)
+        return false;
+    }
+  if (count > ECSIM_MAX_SLAVES - ctx->slave_count)
+    return false;
+  for (size_t n = 0; n < count; ++n)
+    {
+      size_t i = ctx->slave_count++;
+      struct ec_sim_slave *s = &ctx->slaves[i];
+      slave_init (s, i, ctx->verbose);
+      if (junction)
+        slave_set_junction_profile (s);
+      if (!load_node_profile (s, node))
+        return false;
+      for (int p = 0; p < 4; ++p)
+        s->ports[p].desc = junction || p < 2 ? 3 : 0;
+      s->ports[0].connected_slave = parent;
+      s->ports[0].signal_detected = s->ports[0].link_up = true;
+      if (parent >= 0)
+        {
+          struct ec_sim_port *up = &ctx->slaves[parent].ports[port];
+          up->connected_slave = i;
+          up->link_up = up->signal_detected = true;
+        }
+      parent = i;
+      port = 1;
     }
   xmlNode *children[4] = { 0 };
   for (xmlNode *child = xmlFirstElementChild (node); child;
@@ -43,7 +67,7 @@ add_node (struct ec_sim_context *ctx, xmlNode *node, int parent, int port)
   for (size_t j = 0; j < 3; ++j)
     {
       int p = order[j];
-      if (children[p] && !add_node (ctx, children[p], i, p))
+      if (children[p] && !add_node (ctx, children[p], parent, p))
         return false;
     }
   return true;
