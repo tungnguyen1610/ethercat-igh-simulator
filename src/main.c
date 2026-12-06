@@ -39,21 +39,24 @@ usage (const char *p)
 static void
 dump_topology (const struct ec_sim_context *ctx)
 {
-  fprintf (stderr, "\nVirtual topology: %s\n",
-           ctx->topology.type == EC_SIM_TOPO_CU1128 ? "junction" : "LINEAR");
+  const int port_order[] = { 0, 3, 1, 2 };
+  fprintf (stderr, "\nPort connections (by slave position)\n");
+  fprintf (stderr, "%3s  %-8s  %6s  %6s  %6s  %6s\n", "Pos", "Device", "P0",
+           "P3", "P1", "P2");
   for (size_t i = 0; i < ctx->slave_count; ++i)
     {
       const struct ec_sim_slave *s = &ctx->slaves[i];
-      fprintf (stderr, "%c%zu:", s->is_junction ? 'J' : 'S', i);
-      const int port_order[] = { 0, 3, 1, 2 };
+      fprintf (stderr, "%3zu  %-8s", i, s->is_junction ? "Junction" : "Drive");
       for (size_t p = 0; p < 4; ++p)
         {
           int port = port_order[p];
-          fprintf (stderr, " P%d{link=%d loop_closed=%d next=%d}", port,
-                   s->ports[port].link_up, s->ports[port].loop_closed,
-                   s->ports[port].connected_slave);
+          int neighbor = s->ports[port].connected_slave;
+          if (neighbor >= 0)
+            fprintf (stderr, "  %6d", neighbor);
+          else
+            fprintf (stderr, "  %6s", i == 0 && port == 0 ? "Master" : "-");
         }
-      fprintf (stderr, "\n");
+      fputc ('\n', stderr);
     }
   fprintf (stderr, "\n");
 }
