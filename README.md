@@ -48,9 +48,9 @@ relative to the topology file. Nodes without a profile use built-in defaults.
 
 | Junction | P3 | P1 | P2 |
 | --- | --- | --- | --- |
-| First | 4 drives | Unused | Second junction |
+| First | 3 drives | Unused | Second junction |
 | Second | 4 drives | 2 drives | Third junction |
-| Third | Unused | Unused | Unused |
+| Third | 3 drives | Unused | Unused |
 
 ### Application OP test
 
@@ -65,8 +65,8 @@ sudo ./build/igh_op_smoke --topology examples/topologies/star.xml
 
 The [cyclic C example](examples/igh/drive_to_op.c) reads the same file, checks
 each discovered identity, and configures each drive at its wire position.
-The star passes after all 13 slaves stay in OP with a working counter of
-30 for 100 consecutive cycles.
+The star passes after all 15 slaves stay in OP with a working counter of
+36 for 100 consecutive cycles.
 
 Drive profiles support a single ESI device, four Sync Managers, and one selected
 PDO per direction with up to eight byte-aligned 8/16/32-bit integer entries each.
