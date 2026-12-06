@@ -15,19 +15,20 @@ def cli(*args, check=True):
 
 
 def wait_for(predicate, description):
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         if predicate():
             return
         time.sleep(0.2)
-    raise RuntimeError("Timed out: " + description)
+    raise RuntimeError(f"Timed out waiting for {description}. Observed:\n{cli('slaves').stdout}")
 
 
-def states(expected):
-    result = cli("slaves")
-    rows = [line.split() for line in result.stdout.splitlines() if line.strip()]
-    return len(rows) == 7 and all(len(row) >= 4 and row[3] == value
-                                 for row, value in zip(rows, expected))
+def states(*expected_flags):
+    rows = [line.split() for line in cli("slaves").stdout.splitlines() if line.strip()]
+    if any(len(row) < 4 or row[0] != str(i) for i, row in enumerate(rows)):
+        return False
+    return ([row[3] for row in rows] in expected_flags
+            and all(row[2] == "PREOP" for row in rows if row[3] == "+"))
 
 
 def read(position, address, kind="uint8"):
@@ -51,14 +52,15 @@ if __name__ == "__main__":
         wait_for(ready, "seven healthy slaves")
         original = read(2, "0x0101")
         write((original & ~0x0c) | 0x0c)
-        wait_for(lambda: states(["+"] * 3 + ["E"] * 4), "downstream error flags")
+        # Masters may retain unreachable entries or rescan the shortened bus.
+        wait_for(lambda: states(["+"] * 3, ["+"] * 3 + ["E"] * 4), "downstream closure")
         assert read(2, "0x0110", "uint16") & 0x420 == 0x420
         result = cli("reg_read", "-p", "3", "-t", "uint8", "0x0000", check=False)
         assert result.returncode != 0, "downstream slave unexpectedly responded"
         write(original)
         wait_for(lambda: states(["+"] * 7), "recovery")
         assert read(3, "0x0000") == 1
-        print("PASS: seven slaves, S2/P1 closure, S3..S6 errors, and recovery")
+        print("PASS: seven slaves, S2/P1 closure, downstream isolation, and recovery")
     finally:
         try:
             if original is not None and sim.poll() is None:

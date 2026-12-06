@@ -19,6 +19,15 @@ static void reset(void)
     slave_set_linear_topology(&ctx);
 }
 
+static void reset_cu1128(void)
+{
+    ec_sim_init_cu1128(&ctx, false);
+    for (unsigned i = 0; i < ctx.slave_count; ++i) {
+        ctx.slaves[i].station_address = 0x1000 + i;
+        put16(ctx.slaves[i].esc + ESC_STATION_ADDRESS, 0x1000 + i);
+    }
+}
+
 static unsigned exchange(uint8_t cmd, uint16_t adp, uint16_t ado,
                          uint8_t *bytes, unsigned len, uint16_t *returned_adp)
 {
@@ -126,6 +135,60 @@ int main(void)
     d[0] = 0;
     wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
     check("seven-slave chain recovers", wc == 7);
+
+    reset_cu1128();
+    check("CU1128 exposes three internal ESCs",
+          ctx.slave_count == 15 && ctx.slaves[0].is_junction &&
+          ctx.slaves[4].is_junction && ctx.slaves[11].is_junction);
+    check("CU1128 follows external branches and P2 internal links",
+          ctx.slaves[0].ports[3].connected_slave == 1 &&
+          ctx.slaves[0].ports[2].connected_slave == 4 &&
+          ctx.slaves[4].ports[3].connected_slave == 5 &&
+          ctx.slaves[4].ports[1].connected_slave == 9 &&
+          ctx.slaves[4].ports[2].connected_slave == 11 &&
+          ctx.slaves[11].ports[3].connected_slave == 12);
+    check("CU1128 ESI identity is applied to each junction ESC",
+          sii_read_word(&ctx.slaves[0], 0x0008) == 2 &&
+          sii_read_word(&ctx.slaves[0], 0x000a) == 0x5432 &&
+          sii_read_word(&ctx.slaves[0], 0x000b) == 0x0468);
+
+    d[0] = 0xc0; /* J0/P3 forced closed. */
+    exchange(EC_CMD_FPWR, 0x1000, 0x0101, d, 1, NULL);
+    d[0] = 0;
+    wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
+    check("closing J0/P3 isolates only the three-motor branch", wc == 12);
+    d[0] = 0;
+    wc = exchange(EC_CMD_FPRD, 0x1001, ESC_TYPE, d, 1, NULL);
+    check("first CU1128 branch no longer responds", wc == 0);
+    d[0] = 0;
+    wc = exchange(EC_CMD_FPRD, 0x1005, ESC_TYPE, d, 1, NULL);
+    check("second CU1128 branch remains reachable", wc == 1);
+
+    d[0] = 0xc0; /* J1/P3 forced closed. */
+    exchange(EC_CMD_FPWR, 0x1004, 0x0101, d, 1, NULL);
+    d[0] = 0;
+    wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
+    check("closing J0/P3 and J4/P3 preserves P1 and the last branch", wc == 8);
+
+    d[0] = 0x0c; /* J4/P1 forced closed while P3 returns to automatic. */
+    exchange(EC_CMD_FPWR, 0x1004, 0x0101, d, 1, NULL);
+    d[0] = 0;
+    wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
+    check("J4/P1 independently isolates its two-motor branch", wc == 10);
+
+    d[0] = 0xc0; /* J11/P3 forced closed. */
+    exchange(EC_CMD_FPWR, 0x100b, 0x0101, d, 1, NULL);
+    d[0] = 0;
+    wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
+    check("last junction P3 isolates its three-motor branch", wc == 7);
+
+    d[0] = 0;
+    exchange(EC_CMD_FPWR, 0x1000, 0x0101, d, 1, NULL);
+    exchange(EC_CMD_FPWR, 0x1004, 0x0101, d, 1, NULL);
+    exchange(EC_CMD_FPWR, 0x100b, 0x0101, d, 1, NULL);
+    d[0] = 0;
+    wc = exchange(EC_CMD_BRD, 0, ESC_TYPE, d, 1, NULL);
+    check("reopening CU1128 branches restores all ESCs", wc == 15);
 
     reset();
     uint8_t control[4] = {0, 0x0c, 0, 0};

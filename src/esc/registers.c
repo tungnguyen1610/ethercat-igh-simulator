@@ -57,20 +57,29 @@ static void esc_read(struct ec_sim_slave *s, uint16_t a,
         memcpy(d, &s->esc[a], n);
 }
 
-void slave_register_read(struct ec_sim_slave *s, uint16_t address,
+bool slave_register_read(struct ec_sim_slave *s, uint16_t address,
                          uint8_t *out, size_t len)
 {
     memset(out, 0, len);
 
-    if (sii_register_read(s, address, out, len)) return;
+    if (sii_register_read(s, address, out, len)) return true;
+    int mailbox = ec_mailbox_read(s, address, out, len);
+    if (mailbox >= 0) return mailbox != 0;
 
+    ec_dc_refresh(s);
     esc_read(s, address, out, len);
+    return true;
 }
 
-void slave_register_write(struct ec_sim_slave *s, uint16_t address,
+bool slave_register_write(struct ec_sim_slave *s, uint16_t address,
                           const uint8_t *data, size_t len)
 {
-    if (sii_register_write(s, address, data, len)) return;
+    if (sii_register_write(s, address, data, len)) return true;
+    int mailbox = ec_mailbox_write(s, address, data, len);
+    if (mailbox >= 0) return mailbox != 0;
 
     esc_write(s, address, data, len);
+    ec_dc_written(s, address, len);
+    ec_mailbox_refresh(s);
+    return true;
 }

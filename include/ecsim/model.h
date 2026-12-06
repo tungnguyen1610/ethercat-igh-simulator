@@ -5,7 +5,9 @@
 #include <stdint.h>
 #include "register_map.h"
 typedef enum {
-    EC_SIM_TOPO_LINEAR = 0
+    EC_SIM_TOPO_LINEAR = 0,
+    EC_SIM_TOPO_TREE,
+    EC_SIM_TOPO_CU1128 = EC_SIM_TOPO_TREE
 } ec_sim_topology_t;
 
 struct ec_sim_port {
@@ -17,12 +19,33 @@ struct ec_sim_port {
     int connected_slave;       /* -1 = no physical neighbor */
 };
 
+#define ECSIM_OD_MAX 64
+#define ECSIM_OD_BYTES 64
+#define ECSIM_MBOX_SIZE 128
+struct ec_od_entry {
+    uint16_t index, type;
+    uint8_t sub, size;
+    bool writable;
+    const char *name;
+    uint8_t data[ECSIM_OD_BYTES];
+};
+struct ec_mailbox {
+    uint8_t response[ECSIM_MBOX_SIZE];
+    bool full;
+};
+
 struct ec_sim_slave {
+    struct ec_od_entry od[ECSIM_OD_MAX];
+    size_t od_count;
+    struct ec_mailbox mailbox;
+    uint64_t dc_now, dc_adjust; /* monotonic frame time and clock correction */
+    uint32_t dc_rx_delay, dc_return_delay; /* Synthetic traversal delays, ns. */
     uint16_t ring_position;
     uint16_t station_address;
     uint16_t alias_address;
     uint8_t state;
     struct ec_sim_port ports[4];
+    bool is_junction;
 
     uint8_t esc[0x10000];
     uint16_t sii[256];
@@ -32,6 +55,8 @@ struct ec_sim_slave {
     bool reachable;
     bool drop_al_status;
 
+    uint64_t watchdog_ns, watchdog_last_output_ns;
+    bool watchdog_armed;
     bool verbose;
 };
 

@@ -15,30 +15,30 @@ static void on_sig(int sig) { (void)sig; stop_flag = 1; }
 
 static void usage(const char *p)
 {
-    fprintf(stderr, "Usage: %s [-i tap-name] [-n slaves] [-v]\n", p);
+    fprintf(stderr, "Usage: %s [-i tap-name] [-n motors] [--topology FILE] [-w ms] [-v]\n", p);
     fprintf(stderr, "  -i NAME   TAP interface (default: %s)\n", ECSIM_TAP_DEFAULT);
-    fprintf(stderr, "  -n N      number of virtual slaves (1..%d, default: 7)\n",
+    fprintf(stderr, "  -n N      number of motors (1..%d, default: 7)\n",
             ECSIM_MAX_SLAVES);
+    fprintf(stderr, "  -j NAME   three-esc selects its fixed 3-ESC/12-motor topology\n");
+    fprintf(stderr, "  -w MS     opt-in SM2 output watchdog (0=off, max 60000)\n");
     fprintf(stderr, "  -v        verbose EtherCAT datagram logging\n");
 }
 
 static void dump_topology(const struct ec_sim_context *ctx)
 {
-    fprintf(stderr, "\nVirtual topology: LINEAR\n");
-    fprintf(stderr, "Master -> S0 -> S1 -> ... -> S%zu\n", ctx->slave_count - 1);
-    fprintf(stderr, "\n");
-
+    fprintf(stderr, "\nVirtual topology: %s\n",
+            ctx->topology.type == EC_SIM_TOPO_CU1128 ? "junction" : "LINEAR");
     for (size_t i = 0; i < ctx->slave_count; ++i) {
         const struct ec_sim_slave *s = &ctx->slaves[i];
-        fprintf(stderr,
-                "S%zu: P0{link=%d loop_closed=%d next=%d} "
-                "P1{link=%d loop_closed=%d next=%d} P2{link=%d} P3{link=%d}\n",
-                i,
-                s->ports[0].link_up, s->ports[0].loop_closed,
-                s->ports[0].connected_slave,
-                s->ports[1].link_up, s->ports[1].loop_closed,
-                s->ports[1].connected_slave,
-                s->ports[2].link_up, s->ports[3].link_up);
+        fprintf(stderr, "%c%zu:", s->is_junction ? 'J' : 'S', i);
+        const int port_order[] = {0, 3, 1, 2};
+        for (size_t p = 0; p < 4; ++p) {
+            int port = port_order[p];
+            fprintf(stderr, " P%d{link=%d loop_closed=%d next=%d}", port,
+                    s->ports[port].link_up, s->ports[port].loop_closed,
+                    s->ports[port].connected_slave);
+        }
+        fprintf(stderr, "\n");
     }
     fprintf(stderr, "\n");
 }
@@ -48,9 +48,18 @@ int main(int argc, char **argv)
     const char *ifname = ECSIM_TAP_DEFAULT;
     bool verbose = false;
     size_t slave_count = 7;
+    bool slave_count_set = false;
+    const char *file = NULL;
+    const char *junction = NULL;
+    unsigned long watchdog_ms = 0;
     int c;
 
-    while ((c = getopt(argc, argv, "i:n:vh")) != -1) {
+    static const struct option long_options[] = {
+        {"topology", required_argument, NULL, 't'},
+        {"junction", required_argument, NULL, 'j'},
+        {NULL, 0, NULL, 0}
+    };
+    while ((c = getopt_long(argc, argv, "i:n:w:j:vh", long_options, NULL)) != -1) {
         switch (c) {
         case 'i':
             ifname = optarg;
@@ -63,8 +72,27 @@ int main(int argc, char **argv)
                 return 2;
             }
             slave_count = (size_t)n;
+            slave_count_set = true;
             break;
         }
+        case 'w': {
+            char *end;
+            errno = 0;
+            watchdog_ms = strtoul(optarg, &end, 10);
+            if (errno || !*optarg || *end || watchdog_ms > 60000) {
+                fprintf(stderr, "Invalid watchdog milliseconds: %s\n", optarg);
+                return 2;
+            }
+            break;
+        }
+        case 't': file = optarg; break;
+        case 'j':
+            if (strcmp(optarg, "three-esc") != 0 && strcmp(optarg, "CU1128") != 0) {
+                fprintf(stderr, "Unsupported junction profile: %s\n", optarg);
+                return 2;
+            }
+            junction = optarg;
+            break;
         case 'v':
             verbose = true;
             break;
@@ -80,6 +108,24 @@ int main(int argc, char **argv)
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
 
+    struct ec_sim_context ctx;
+    if (junction && slave_count_set && slave_count != 12) {
+        fprintf(stderr, "Junction topology requires exactly 12 motors\n");
+        return 2;
+    }
+    if (junction) slave_count = 12;
+    if (file && (junction || slave_count_set)) {
+        fprintf(stderr, "--topology specifies the entire bus; omit -n and --junction\n");
+        return 2;
+    }
+    bool initialized = file ? ec_sim_load_topology(&ctx, file, verbose) : junction ? ec_sim_init_cu1128(&ctx, verbose) :
+                                  ec_sim_init(&ctx, slave_count, verbose);
+    if (!initialized) {
+        fprintf(stderr, "Invalid topology: %zu motors%s\n", slave_count,
+                junction ? " with junction" : "");
+        return 2;
+    }
+
     int fd;
     int rc = tap_open(ifname, &fd);
     if (rc < 0) {
@@ -94,14 +140,14 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    struct ec_sim_context ctx;
-    if (!ec_sim_init(&ctx, slave_count, verbose)) return 2;
-
+    for (size_t i = 0; i < ctx.slave_count; ++i)
+        ctx.slaves[i].watchdog_ns = (uint64_t)watchdog_ms * 1000000;
+    fprintf(stderr, "Output watchdog experiment: %lu ms (0=off)\n", watchdog_ms);
     fprintf(stderr, "EC simulator M2 started on %s\n", ifname);
-    fprintf(stderr, "Virtual slaves: %zu\n", slave_count);
+    fprintf(stderr, "Virtual ESCs: %zu\n", ctx.slave_count);
     fprintf(stderr, "Station addresses are assigned by IgH APWR during scan.\n");
 
-    for (size_t i = 0; i < slave_count; ++i) {
+    for (size_t i = 0; i < ctx.slave_count; ++i) {
         const struct ec_sim_slave *s = &ctx.slaves[i];
         uint32_t vendor = (uint32_t)sii_read_word(s, 0x0008) |
                           ((uint32_t)sii_read_word(s, 0x0009) << 16);
@@ -115,7 +161,10 @@ int main(int argc, char **argv)
     uint8_t frame[ECSIM_MAX_FRAME];
     while (!stop_flag) {
         struct pollfd input = { .fd = fd, .events = POLLIN };
-        int ready = poll(&input, 1, 100);
+        int ready = poll(&input, 1, watchdog_ms ? 1 : 100);
+        uint64_t now = ec_monotonic_ns();
+        for (size_t i = 0; i < ctx.slave_count; ++i)
+            ec_watchdog_tick(&ctx.slaves[i], now);
         if (ready < 0) {
             if (errno == EINTR) continue;
             fprintf(stderr, "TAP poll failed: %s\n", strerror(errno));

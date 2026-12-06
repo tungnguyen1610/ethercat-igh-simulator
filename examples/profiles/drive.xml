@@ -1,0 +1,117 @@
+<EtherCATInfo>
+  <Vendor>
+    <Id>#x5a65726f</Id>
+  </Vendor>
+  <Descriptions>
+    <Devices>
+      <Device>
+        <Type ProductCode="#x00029252" RevisionNo="#x0000001">Example drive</Type>
+        <Sm StartAddress="#x1000" DefaultSize="128" ControlByte="#x26" />
+        <Sm StartAddress="#x1080" DefaultSize="128" ControlByte="#x22" />
+        <Sm StartAddress="#x1100" DefaultSize="10" ControlByte="#x64" />
+        <Sm StartAddress="#x1400" DefaultSize="10" ControlByte="#x20" />
+        <RxPdo>
+          <Index>#x1605</Index>
+          <Entry>
+            <Index>#x607A</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>32</BitLen>
+            <DataType>DINT</DataType>
+            <Name>Target Position</Name>
+          </Entry>
+          <Entry>
+            <Index>#x60FF</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>32</BitLen>
+            <DataType>DINT</DataType>
+            <Name>Target Velocity</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6071</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>INT</DataType>
+            <Name>Target Torque</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6072</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>UINT</DataType>
+            <Name>Max. Torque</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6040</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>UINT</DataType>
+            <Name>Control word</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6060</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>8</BitLen>
+            <DataType>SINT</DataType>
+            <Name>Mode of operation</Name>
+          </Entry>
+          <Entry>
+            <Index>#x0</Index>
+            <BitLen>8</BitLen>
+          </Entry>
+        </RxPdo>
+        <TxPdo>
+          <Index>#x1a06</Index>
+          <Entry>
+            <Index>#x603F</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>UINT</DataType>
+            <Name>Error code</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6041</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>UINT</DataType>
+            <Name>Statusword</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6064</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>32</BitLen>
+            <DataType>DINT</DataType>
+            <Name>Position actual value</Name>
+          </Entry>
+          <Entry>
+            <Index>#x606C</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>32</BitLen>
+            <DataType>DINT</DataType>
+            <Name>Velocity actual value</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6077</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>INT</DataType>
+            <Name>Torque actual value</Name>
+          </Entry>
+          <Entry>
+            <Index>#x6061</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>8</BitLen>
+            <DataType>SINT</DataType>
+            <Name>Modes of operation display</Name>
+          </Entry>
+          <Entry>
+            <Index>0</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>8</BitLen>
+            <DataType>USINT</DataType>
+            <Name>Dummy byte</Name>
+          </Entry>
+        </TxPdo>
+      </Device>
+    </Devices>
+  </Descriptions>
+</EtherCATInfo>

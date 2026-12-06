@@ -14,7 +14,7 @@
 #define ESC_AL_STATUS        0x0130
 #define ESC_AL_STATUS_CODE   0x0134
 #define ESC_EEPROM_CONTROL   0x0502
-#define ESC_EEPROM_DATA      0x0504
+#define ESC_EEPROM_DATA      0x0508
 #define ESC_DC_SYSTEM_TIME   0x0910
 
 #define EC_STATE_INIT   0x01
@@ -35,4 +35,6 @@
 #define EC_CMD_LWR  0x0B
 #define EC_CMD_LRW  0x0C
 
+#define EC_CMD_ARMW 0x0D
+#define EC_CMD_FRMW 0x0E
 #endif

@@ -1,0 +1,12 @@
+<EtherCATInfo>
+  <Vendor>
+    <Id>2</Id>
+  </Vendor>
+  <Descriptions>
+    <Devices>
+      <Device>
+        <Type ProductCode="#x04685432" RevisionNo="#x00020000">Example junction</Type>
+      </Device>
+    </Devices>
+  </Descriptions>
+</EtherCATInfo>

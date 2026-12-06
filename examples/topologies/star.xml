@@ -1,0 +1,7 @@
+<topology>
+  <junction>
+    <drive port="3"><drive port="1"/></drive>
+    <drive port="1"/>
+    <drive port="2"/>
+  </junction>
+</topology>

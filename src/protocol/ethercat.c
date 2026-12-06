@@ -55,14 +55,16 @@ static unsigned access_slave(struct ec_sim_slave *s, uint8_t cmd, uint16_t ado,
     if (len > sizeof(incoming)) return 0;
     bool read = is_read(cmd), write = is_write(cmd);
     if (write) memcpy(incoming, data, len);
+    bool read_ok = false, write_ok = false;
     if (read) {
-        slave_register_read(s, ado, value, len);
-        if (cmd == EC_CMD_BRD || cmd == EC_CMD_BRW) {
+        read_ok = slave_register_read(s, ado, value, len);
+        if (!read_ok) { /* Preserve datagram bytes on a rejected read. */ }
+        else if (cmd == EC_CMD_BRD || cmd == EC_CMD_BRW) {
             for (size_t i = 0; i < len; ++i) data[i] |= value[i];
         } else memcpy(data, value, len);
     }
-    if (write) slave_register_write(s, ado, incoming, len);
-    return read && write ? 3 : (read || write ? 1 : 0);
+    if (write) write_ok = slave_register_write(s, ado, incoming, len);
+    return (read_ok ? 1 : 0) + (write_ok ? (read ? 2 : 1) : 0);
 }
 
 int ec_process_frame(struct ec_sim_context *ctx, uint8_t *frame, size_t frame_len)
@@ -81,6 +83,11 @@ int ec_process_frame(struct ec_sim_context *ctx, uint8_t *frame, size_t frame_le
 
     /* Snapshot the route for the whole frame. Control changes affect the next
      * frame; this deliberately does not model bit-level switching timing. */
+    uint64_t now = ec_monotonic_ns();
+    for (size_t i = 0; i < ctx->slave_count; ++i) {
+        ctx->slaves[i].dc_now = now;
+        ec_watchdog_tick(&ctx->slaves[i], now);
+    }
     slave_refresh_bus(ctx);
     bool route[ECSIM_MAX_SLAVES];
     for (size_t i = 0; i < ctx->slave_count; ++i)
@@ -110,6 +117,21 @@ int ec_process_frame(struct ec_sim_context *ctx, uint8_t *frame, size_t frame_le
         for (size_t i = 0; i < ctx->slave_count; ++i) {
             struct ec_sim_slave *s = &ctx->slaves[i];
             if (!route[i]) continue;
+            if (cmd >= EC_CMD_LRD && cmd <= EC_CMD_LRW) {
+                accessed += ec_logical_access(s, cmd, (uint32_t)adp | ((uint32_t)ado << 16),
+                                              frame + data, dlen);
+                continue;
+            }
+            if (cmd == EC_CMD_ARMW || cmd == EC_CMD_FRMW) {
+                bool selected = cmd == EC_CMD_ARMW ? adp == 0 : adp == s->station_address;
+                if (cmd == EC_CMD_ARMW) ++adp;
+                if (selected) {
+                    accessed += slave_register_read(s, ado, frame + data, dlen) ? 1 : 0;
+                } else {
+                    accessed += slave_register_write(s, ado, frame + data, dlen) ? 1 : 0;
+                }
+                continue;
+            }
             bool target = targets_slave(s, cmd, adp);
             if (increment) ++adp;
             if (!target) continue;
@@ -118,7 +140,7 @@ int ec_process_frame(struct ec_sim_context *ctx, uint8_t *frame, size_t frame_le
             if (first < 0) first = (int)i;
             accessed += access_slave(s, cmd, ado, frame + data, dlen);
         }
-        if (increment) le16w(frame + off + 2, adp);
+        if (increment || cmd == EC_CMD_ARMW) le16w(frame + off + 2, adp);
 
         uint16_t wc = le16r(frame + wkc);
         wc = (uint16_t)(wc + accessed);
