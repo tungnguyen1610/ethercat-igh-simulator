@@ -1,0 +1,36 @@
+<EtherCATInfo>
+  <Vendor>
+    <Id>#x5a65726f</Id>
+  </Vendor>
+  <Descriptions>
+    <Devices>
+      <Device>
+        <Type ProductCode="0x00001002" RevisionNo="#x0000001">Compact example drive</Type>
+        <Sm StartAddress="#x1000" DefaultSize="128" ControlByte="#x26" />
+        <Sm StartAddress="#x1080" DefaultSize="128" ControlByte="#x22" />
+        <Sm StartAddress="#x1100" DefaultSize="10" ControlByte="#x64" />
+        <Sm StartAddress="#x1400" DefaultSize="10" ControlByte="#x20" />
+        <RxPdo>
+          <Index>0x1600</Index>
+          <Entry>
+            <Index>#x6071</Index>
+            <SubIndex>0</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>INT</DataType>
+            <Name>Target Torque</Name>
+          </Entry>
+        </RxPdo>
+        <TxPdo>
+          <Index>0x1a00</Index>
+          <Entry>
+            <Index>#x6077</Index>
+            <SubIndex>#x00</SubIndex>
+            <BitLen>16</BitLen>
+            <DataType>INT</DataType>
+            <Name>Torque actual value</Name>
+          </Entry>
+        </TxPdo>
+      </Device>
+    </Devices>
+  </Descriptions>
+</EtherCATInfo>

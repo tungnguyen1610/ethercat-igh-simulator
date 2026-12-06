@@ -35,7 +35,8 @@ if(BUILD_TESTING)
     target_link_libraries(topology_file PRIVATE ecsim_core)
     add_test(NAME topology_file COMMAND topology_file
         "${CMAKE_CURRENT_SOURCE_DIR}/examples/topologies/daisy-chain.xml"
-        "${CMAKE_CURRENT_SOURCE_DIR}/examples/topologies/star.xml")
+        "${CMAKE_CURRENT_SOURCE_DIR}/examples/topologies/star.xml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/examples/topologies/compact.xml")
     foreach(suite register_behavior mailbox_behavior pdo_dc_behavior watchdog_behavior)
         add_executable(${suite} tests/${suite}.c)
         target_link_libraries(${suite} PRIVATE ecsim_core)
