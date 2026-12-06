@@ -26,13 +26,13 @@ void ec_od_init(struct ec_sim_slave *s)
     s->od_count = 0;
     add(s, 0x1000, 0, 4, 7, false, 0x00020192, "Device type");
     add(s, 0x1001, 0, 1, 5, false, 0, "Error register");
-    const char *name = "Example CST drive simulator";
+    const char *name = s->device_name;
     add(s, 0x1008, 0, (uint8_t)strlen(name), 9, false, 0, "Device name");
     memcpy(s->od[s->od_count-1].data, name, strlen(name));
     add(s, 0x1018, 0, 1, 5, false, 4, "Identity");
-    add(s, 0x1018, 1, 4, 7, false, ec_vendor, "Vendor ID");
-    add(s, 0x1018, 2, 4, 7, false, ec_product, "Product code");
-    add(s, 0x1018, 3, 4, 7, false, ec_revision, "Revision");
+    add(s, 0x1018, 1, 4, 7, false, s->vendor, "Vendor ID");
+    add(s, 0x1018, 2, 4, 7, false, s->product, "Product code");
+    add(s, 0x1018, 3, 4, 7, false, s->revision, "Revision");
     add(s, 0x1018, 4, 4, 7, false, 0x53494d01u + s->ring_position, "Serial number");
     /* ESI DT10F1: startup error settings, stored without fault simulation. */
     add(s, 0x10f1, 0, 1, 5, false, 2, "Error Settings");
@@ -41,9 +41,9 @@ void ec_od_init(struct ec_sim_slave *s)
     add(s, 0x1c00, 0, 1, 5, false, 4, "Sync manager types");
     for (unsigned i=1; i<=4; ++i) add(s, 0x1c00, i, 1, 5, false, i, "SM type");
     for (unsigned dir=0; dir<2; ++dir) {
-        const struct ec_pdo_entry *entries = dir ? ec_tx_entries : ec_rx_entries;
-        size_t count = dir ? ec_tx_count : ec_rx_count;
-        uint16_t map = dir ? ec_tx_index : ec_rx_index;
+        const struct ec_pdo_entry *entries = dir ? s->entries[1] : s->entries[0];
+        size_t count = dir ? s->entry_count[1] : s->entry_count[0];
+        uint16_t map = dir ? s->map_index[1] : s->map_index[0];
         uint16_t assign = dir ? 0x1c13 : 0x1c12;
         add(s, assign, 0, 1, 5, true, 1, "PDO assignment");
         add(s, assign, 1, 2, 6, true, map, "Assigned PDO");
@@ -56,10 +56,12 @@ void ec_od_init(struct ec_sim_slave *s)
                 add(s, e->index, e->sub, e->bits/8, e->type, !dir, 0, e->name);
         }
     }
-    ec_od_find(s, 0x6060, 0)->data[0] = 10;
-    ec_od_find(s, 0x6061, 0)->data[0] = 10;
-    le16w(ec_od_find(s, 0x6041, 0)->data, 0x0040);
-    le16w(ec_od_find(s, 0x6072, 0)->data, 1000);
+    const uint16_t indices[] = {0x6060, 0x6061, 0x6041, 0x6072};
+    const uint16_t defaults[] = {10, 10, 0x0040, 1000};
+    for (size_t i = 0; i < 4; ++i) {
+        struct ec_od_entry *e = ec_od_find(s, indices[i], 0);
+        if (e) le16w(e->data, defaults[i]);
+    }
     add(s, 0x6502, 0, 4, 7, false, 1u << 9, "Supported drive modes");
 }
 
@@ -74,7 +76,7 @@ uint32_t ec_od_write(struct ec_sim_slave *s, struct ec_od_entry *e,
         if (!e->sub && data[0] > 1) return 0x06090030;
         if (e->sub) {
             if (ec_od_find(s, e->index, 0)->data[0]) return 0x08000022;
-            if (le16r(data) != (e->index == 0x1c12 ? ec_rx_index : ec_tx_index))
+            if (le16r(data) != (e->index == 0x1c12 ? s->map_index[0] : s->map_index[1]))
                 return 0x06090030;
         }
     }

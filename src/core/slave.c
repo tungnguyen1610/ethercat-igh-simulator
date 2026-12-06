@@ -37,6 +37,17 @@ void slave_init(struct ec_sim_slave *s, uint16_t ring_position, bool verbose)
         s->ports[p].connected_slave = -1;
     }
 
+    s->vendor = ec_vendor;
+    s->product = ec_product;
+    s->revision = ec_revision;
+    strcpy(s->device_name, "Example CST drive simulator");
+    memcpy(s->sms, ec_sms, sizeof(s->sms));
+    s->map_index[0] = ec_rx_index;
+    s->map_index[1] = ec_tx_index;
+    s->entry_count[0] = ec_rx_count;
+    s->entry_count[1] = ec_tx_count;
+    memcpy(s->entries[0], ec_rx_entries, ec_rx_count * sizeof(*ec_rx_entries));
+    memcpy(s->entries[1], ec_tx_entries, ec_tx_count * sizeof(*ec_tx_entries));
     ec_od_init(s);
     sii_build(s);
 }
@@ -45,6 +56,10 @@ void slave_set_junction_profile(struct ec_sim_slave *s)
 {
     if (!s) return;
     s->is_junction = true;
+    s->vendor = ec_junction_vendor;
+    s->product = ec_junction_product;
+    s->revision = ec_junction_revision;
+    strcpy(s->device_name, "Example junction ESC simulator");
     s->od_count = 0;
     memset(&s->mailbox, 0, sizeof(s->mailbox));
     s->esc[0x0004] = 0;    /* No FMMUs used by the junction model. */

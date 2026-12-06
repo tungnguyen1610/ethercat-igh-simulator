@@ -9,15 +9,15 @@ static bool sm_range(struct ec_sim_slave *s, unsigned sm, size_t *start, size_t 
     const uint8_t *r = s->esc + 0x0800 + 8*sm;
     *start = le16r(r); *size = le16r(r + 2);
     return (r[6] & 1) && !(r[7] & 1) && *start >= 0x1000 &&
-           *size == ec_sms[sm].size && *start + *size <= sizeof(s->esc) &&
+           *size == s->sms[sm].size && *start + *size <= sizeof(s->esc) &&
            (r[4] & 0x0f) == (sm == 2 ? 4 : 0) &&
            ec_od_find(s, sm == 2 ? 0x1c12 : 0x1c13, 0)->data[0] == 1;
 }
 
 static void image_to_od(struct ec_sim_slave *s, size_t start)
 {
-    for (size_t i = 0, off = 0; i < ec_rx_count; ++i) {
-        const struct ec_pdo_entry *p = &ec_rx_entries[i];
+    for (size_t i = 0, off = 0; i < s->entry_count[0]; ++i) {
+        const struct ec_pdo_entry *p = &s->entries[0][i];
         struct ec_od_entry *e = ec_od_find(s, p->index, p->sub);
         if (e) memcpy(e->data, s->esc + start + off, p->bits / 8);
         off += p->bits / 8;
@@ -26,8 +26,8 @@ static void image_to_od(struct ec_sim_slave *s, size_t start)
 
 static void od_to_image(struct ec_sim_slave *s, size_t start)
 {
-    for (size_t i = 0, off = 0; i < ec_tx_count; ++i) {
-        const struct ec_pdo_entry *p = &ec_tx_entries[i];
+    for (size_t i = 0, off = 0; i < s->entry_count[1]; ++i) {
+        const struct ec_pdo_entry *p = &s->entries[1][i];
         struct ec_od_entry *e = ec_od_find(s, p->index, p->sub);
         if (e) memcpy(s->esc + start + off, e->data, p->bits / 8);
         else memset(s->esc + start + off, 0, p->bits / 8);

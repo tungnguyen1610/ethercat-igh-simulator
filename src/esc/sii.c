@@ -23,9 +23,9 @@ static void category(struct ec_sim_slave *s, size_t *word, uint16_t type,
 void sii_build(struct ec_sim_slave *s)
 {
     memset(s->sii, 0, sizeof(s->sii));
-    const uint32_t vendor = s->is_junction ? ec_junction_vendor : ec_vendor;
-    const uint32_t product = s->is_junction ? ec_junction_product : ec_product;
-    const uint32_t revision = s->is_junction ? ec_junction_revision : ec_revision;
+    const uint32_t vendor = s->vendor;
+    const uint32_t product = s->product;
+    const uint32_t revision = s->revision;
     put16(s->sii, 0x0004, s->alias_address);
     put32(s->sii, 0x0008, vendor);
     put32(s->sii, 0x000a, product);
@@ -33,8 +33,7 @@ void sii_build(struct ec_sim_slave *s)
     put32(s->sii, 0x000e, 0x53494d01u + s->ring_position);
     size_t word=0x0040;
     uint8_t data[160]={0};
-    const char *name = s->is_junction ? "Example junction ESC simulator" :
-                                        "Example CST drive simulator";
+    const char *name = s->device_name;
     size_t n=strlen(name);
     data[0]=1; data[1]=n; memcpy(data+2,name,n);
     category(s,&word,10,data,(n+3)&~(size_t)1);
@@ -42,25 +41,25 @@ void sii_build(struct ec_sim_slave *s)
         s->sii[word]=0xffff;
         return;
     }
-    put16(s->sii, 0x0018, ec_sms[0].start);
-    put16(s->sii, 0x0019, ec_sms[0].size);
-    put16(s->sii, 0x001a, ec_sms[1].start);
-    put16(s->sii, 0x001b, ec_sms[1].size);
+    put16(s->sii, 0x0018, s->sms[0].start);
+    put16(s->sii, 0x0019, s->sms[0].size);
+    put16(s->sii, 0x001a, s->sms[1].start);
+    put16(s->sii, 0x001b, s->sms[1].size);
     put16(s->sii, 0x001c, 0x0004); /* CoE only, not the ESI's unimplemented FoE */
     memset(data,0,sizeof(data));
     data[3]=1; data[4]=0x0f; data[5]=0x07; /* SDO, SDO Info, PDO assignment */
     category(s,&word,30,data,32);
     memset(data,0,sizeof(data));
     for (unsigned i=0; i<4; ++i) {
-        le16w(data+8*i,ec_sms[i].start); le16w(data+8*i+2,ec_sms[i].size);
-        data[8*i+4]=ec_sms[i].control; data[8*i+6]=1; data[8*i+7]=i+1;
+        le16w(data+8*i,s->sms[i].start); le16w(data+8*i+2,s->sms[i].size);
+        data[8*i+4]=s->sms[i].control; data[8*i+6]=1; data[8*i+7]=i+1;
     }
     category(s,&word,41,data,32);
     for (unsigned dir=0; dir<2; ++dir) {
-        const struct ec_pdo_entry *entries=dir ? ec_tx_entries : ec_rx_entries;
-        size_t count=dir ? ec_tx_count : ec_rx_count;
+        const struct ec_pdo_entry *entries=dir ? s->entries[1] : s->entries[0];
+        size_t count=dir ? s->entry_count[1] : s->entry_count[0];
         memset(data,0,sizeof(data));
-        le16w(data,dir ? ec_tx_index : ec_rx_index);
+        le16w(data,dir ? s->map_index[1] : s->map_index[0]);
         data[2]=count; data[3]=dir ? 3 : 2;
         for (size_t i=0; i<count; ++i) {
             uint8_t *entry=data+8+8*i;

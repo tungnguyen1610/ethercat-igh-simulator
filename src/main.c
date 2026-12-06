@@ -121,6 +121,7 @@ int main(int argc, char **argv)
     bool initialized = file ? ec_sim_load_topology(&ctx, file, verbose) : junction ? ec_sim_init_cu1128(&ctx, verbose) :
                                   ec_sim_init(&ctx, slave_count, verbose);
     if (!initialized) {
+        if (file) return 2;  /* The XML loader reports the file-specific error. */
         fprintf(stderr, "Invalid topology: %zu motors%s\n", slave_count,
                 junction ? " with junction" : "");
         return 2;

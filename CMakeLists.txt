@@ -13,6 +13,7 @@ add_library(ecsim_core STATIC
     src/esc/mailbox.c
     src/core/slave.c
     src/core/topology_xml.c
+    src/core/profile_xml.c
     src/core/topology.c
     src/esc/registers.c
     src/esc/al.c

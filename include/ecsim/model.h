@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "register_map.h"
+#include "profile.h"
 typedef enum {
     EC_SIM_TOPO_LINEAR = 0,
     EC_SIM_TOPO_TREE,
@@ -35,6 +36,13 @@ struct ec_mailbox {
 };
 
 struct ec_sim_slave {
+    uint32_t vendor, product, revision;
+    char device_name[64];
+    struct ec_sm_profile sms[4];
+    uint16_t map_index[2];
+    size_t entry_count[2];
+    struct ec_pdo_entry entries[2][8];
+    char entry_names[2][8][64];
     struct ec_od_entry od[ECSIM_OD_MAX];
     size_t od_count;
     struct ec_mailbox mailbox;

@@ -1,4 +1,5 @@
 #include "ecsim/simulation.h"
+#include "profile_xml.h"
 #include <libxml/parser.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,6 +13,7 @@ static bool add_node(struct ec_sim_context *ctx, xmlNode *node, int parent, int 
     struct ec_sim_slave *s = &ctx->slaves[i];
     slave_init(s, i, ctx->verbose);
     if (junction) slave_set_junction_profile(s);
+    if (!load_node_profile(s, node)) return false;
     for (int p = 0; p < 4; ++p)
         s->ports[p].desc = junction || p < 2 ? 3 : 0;
     s->ports[0].connected_slave = parent;
@@ -45,6 +47,8 @@ bool ec_sim_load_topology(struct ec_sim_context *ctx, const char *path, bool ver
     xmlNode *first = root ? xmlFirstElementChild(root) : NULL;
     memset(ctx, 0, sizeof(*ctx));
     ctx->verbose = verbose;
+    if (first && xmlNextElementSibling(first))
+        fprintf(stderr, "%s: expected one master-facing node; nest each downstream junction inside its parent with port=\"2\" for a P2 link\n", path);
     bool ok = !doc->intSubset && root && xmlStrEqual(root->name, BAD_CAST "topology") &&
               first && !xmlNextElementSibling(first) && !xmlHasProp(first, BAD_CAST "port") &&
               add_node(ctx, first, -1, 0);
