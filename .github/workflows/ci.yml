@@ -63,6 +63,19 @@ jobs:
           trap 'sudo kill "$sim_pid" 2>/dev/null || true' EXIT
           sudo python3 tests/igh_coe_smoke.py --existing --timeout 60
           sudo ./build/igh_op_smoke 7
+      - name: Configure a mixed star from XML
+        run: |
+          topology=examples/topologies/star.xml
+          sudo ./build/ecsim --topology "$topology" &
+          sim_pid=$!
+          trap 'sudo kill "$sim_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if sudo ethercat slaves | awk '$3 == "PREOP" && $4 == "+" { ready++ } END { exit !(NR == 6 && ready == 6) }'; then
+              break
+            fi
+            sleep 1
+          done
+          sudo ./build/igh_op_smoke --topology "$topology"
       - name: Show master diagnostics on failure
         if: failure()
         run: |
