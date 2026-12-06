@@ -64,6 +64,25 @@ you can run without sudo. Stop with Ctrl+C. There are no PID-based fault control
 
 ## Application OP test
 
+The [cyclic C example](examples/igh/drive_to_op.c) takes a daisy chain of
+simulated drives to EtherCAT OP. To fetch the same EtherLab IgH 1.6.13 sources
+used by CI, run `git submodule update --init third_party/igh`. The offline
+simulator build also works without fetching the submodule.
+
+With the IgH library installed, master 0 attached to the simulator TAP, and
+one simulated drive running (`sudo ./build/ecsim -n 1`), run:
+
+```bash
+cmake -S . -B build -DECSIM_BUILD_IGH_OP_SMOKE=ON
+cmake --build build --target igh_op_smoke
+sudo ./build/igh_op_smoke 1
+```
+
+The example configures PDOs, a startup SDO and distributed clocks. It releases
+the master after 100 consecutive cycles in OP with a complete working counter
+(3 for one drive), or reports failure after 30 seconds.
+
+
 See [config/README-IGH.md](config/README-IGH.md#application-op-test) for the
 example drive PDO layout, DC configuration, and opt-in IgH OP smoke application.
 EtherCAT OP is distinct from the CiA 402 operation-enabled drive state.

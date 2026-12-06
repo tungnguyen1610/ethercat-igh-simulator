@@ -47,7 +47,7 @@ option(ECSIM_BUILD_IGH_OP_SMOKE "Build opt-in live IgH OP smoke application" OFF
 if(ECSIM_BUILD_IGH_OP_SMOKE)
     find_path(IGH_INCLUDE_DIR ecrt.h REQUIRED)
     find_library(IGH_LIBRARY ethercat REQUIRED)
-    add_executable(igh_op_smoke tests/igh_op_smoke.c)
+    add_executable(igh_op_smoke examples/igh/drive_to_op.c)
     target_include_directories(igh_op_smoke PRIVATE "${IGH_INCLUDE_DIR}")
     target_link_libraries(igh_op_smoke PRIVATE ecsim_core "${IGH_LIBRARY}")
     target_compile_options(igh_op_smoke PRIVATE -Wall -Wextra -Wpedantic)
